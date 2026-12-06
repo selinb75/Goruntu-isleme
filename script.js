@@ -1,147 +1,188 @@
-
-let MODEL = "Xenova/gelan-c_all";
-
-
-const { AutoModel, AutoProcessor, RawImage, pipeline } =
-    await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2");
-
-let TURKCE = { person: "insan", car: "otomobil", bus: "otobüs", truck: "kamyon", bicycle: "bisiklet", motorcycle: "motosiklet", dog: "köpek", cat: "kedi", chair: "sandalye", bottle: "şişe" };
-let RENKLER = ["#EF4444", "#4299E1", "#059669", "#FBBF24", "#7B3AC2", "#ED507A"];
-
-let katman = document.getElementById('katman')
-let dosya = document.getElementById("dosya");
-let video = document.getElementById("video");
-let canvas = document.getElementById("tuval");
-let baglam = canvas.getContext("2d", { willReadyFrequently: true })
-let kapsayici = document.getElementById("kapsayici")
-let btn = document.getElementById('oynat')
-let esik = document.getElementById('esik')
-let boyut = document.getElementById('boyut')
-let boyutDeger = document.getElementById('boyut-deger')
-
-
+let dosya = document.getElementById("dosya"); //npx.cmd live-server ile  server başlat
+let img = document.getElementById("onizleme");
+let boyut = document.getElementById("boyut");
+let durum = document.getElementById("durum");
+let parlaklik_ = document.getElementById("parlaklik")
+let parlaklikYorumu_ = document.getElementById("parlaklik-yorumu")
 dosya.addEventListener("change", function () {
-    const yuklenen = dosya.files[0];
-    if (!yuklenen) return;
-    btn.disabled = false
-    // Video dosyası kontrolü
-    if (!yuklenen.type.startsWith("video/")) {
-        alert("Lütfen bir video dosyası seçin.");
+
+    let belge = dosya.files[0];
+
+    if (!belge)
         return;
-    }
-    // Eski blob adresini temizle
-    if (video.src.startsWith("blob:")) {
-        URL.revokeObjectURL(video.src);
-    }
-    // Yeni video adresi
-    video.src = URL.createObjectURL(yuklenen);
-    kapsayici.style.overflow = "visible";
-    // Videoyu görünür yap
-    // video.style.width = "100%";
-    // video.style.height = "100%";
-    // video.style.opacity = "1";
+
+    img.src = URL.createObjectURL(belge);
+    img.hidden = false;
+
+    durum.textContent = "Resim yüklendi";
 
 });
+function tensorHazirla() {
+    let tensor = tf.browser.fromPixels(img);// //Bu fonksiyonun görevi resmi yapay zekâ modelinin kullanabileceği formata hazırlamak. Yani resim → Tensor → Boyutlandırılmış Tensor.
+    let ftensor = tf.cast(tensor, 'float32');
 
-video.onloadedmetadata = () => {
-    video.style.position = "absolute";
-    const olcek = Math.min(1, 640 / video.videoWidth)
-    canvas.width = Math.round(video.videoWidth * olcek)
-    canvas.height = Math.round(video.videoHeight * olcek)
-    kapsayici.style.width = canvas.width + 'px'
-    kapsayici.style.height = canvas.height + 'px'
-    //video.load();
-    video.play();
+    let kucuk = tf.image.resizeBilinear(ftensor, [64, 64]);//resizeBilinear(): Görüntüyü yeniden boyutlandırır. 
+
+    tensor.dispose();//bellek şişmesin diye tensor.dispose(): İlk tensörü siler. ftensor.dispose(): Float32 türündeki tensörü siler.
+    ftensor.dispose();
+
+    return kucuk;
 }
 
-function kopyala() {
-    if (video.readyState >= 2)
-        baglam.drawImage(video, 0, 0, canvas.width, canvas.height)
-    requestAnimationFrame(kopyala)
-}
-
-kopyala()
-
-async function kutuCiz(kutular, w, h) {
-    katman.innerHTML = "";
-    for (const [xmin, ymin, xmax, ymax, skor, sinif] of kutular) {
-        const kutu = document.createElement('div');
-        kutu.className = 'kutu';
-        kutu.style.borderColor = 'red';
-        kutu.style.left = (100 * xmin) / w + "%";
-        kutu.style.top = (100 * ymin) / h + "%";
-        kutu.style.width = (100 * (xmax - xmin)) / w + "%";
-        kutu.style.height = (100 * (ymax - ymin)) / h + "%";
-
-        katman.appendChild(kutu);
-    }
+function parlaklikYorumu(deger) {
+    if (deger < 85) return "karanlik"
+    else if (deger > 170) return "aydinlik"
+    return "normal"
 }
 
 
-async function kareIsle() {
-    let width = canvas.width
-    let height = canvas.height
-    let piksel = baglam.getImageData(0, 0, width, height).data;
-    let goruntu = new RawImage(piksel, width, height, 4);
-    let girdi = await processor(goruntu)
-    let cikti = await model(girdi)
-    let [w, h] = girdi.reshaped_input_sizes[0].reverse();
-    //console.log(w,h)
-    let nesneler = cikti.outputs.tolist()
-        .filter(([xmin, ymin, xmax, ymax, skor, id]) =>
-            (skor > esik.value));
+
+////////////////////////////
+let kart = document.getElementById("kart")
+let sekil = document.getElementById("sekil")
+let bellek = document.getElementById("bellek")
 
 
-    //console.log(nesneler)
-    await kutuCiz(nesneler, w, h)
-    //return [nesneler, w, h];
-    requestAnimationFrame(kareIsle)
-}
 
-btn.addEventListener('click', async () => {
-    let text = btn.textContent
-    if (text == "Duraklat") {
-        video.pause()
-        btn.textContent = 'Oynat'
-        //let [kutular,w,h] = await kareIsle()
-        //kutuCiz(kutular,w,h)
-    }
-    else {
-        video.play()
-        btn.textContent = 'Duraklat'
-    }
+img.addEventListener("load", async function () {
+    let resim_bilgi = `Genişlik: ${img.naturalWidth}, Yükseklik :${img.naturalHeight}`; //Resmin gerçek genişlik ve yüksekliğini alır. naturalWidth: Gerçek genişlik.
+
+    boyut.textContent = resim_bilgi//Resmin boyut bilgisini HTML'e yazdırır.
+
+    console.log("Resim başarıyla görüntülendi.", resim_bilgi);
+    kart.hidden = false
+    let tensor = tensorHazirla(); //Yukarıda oluşturduğun fonksiyonu çağırır ve hazırlanan tensörü tensor değişkenine atar.
+
+    sekil.textContent = `[${tensor.shape.join(', ')}]`;//Tensorun boyutlarını ekrana yazdırır.
+
+    //Parlaklık hesaplama
+    let ortalama = tensor.mean()
+    let parlaklik = Math.round((await ortalama.data())[0]) //ortalama değerini okuyup yuvarlamaktır.
+    let parlaklik_yorumu = parlaklikYorumu(parlaklik)
+
+    if (parlaklik_) parlaklik_.textContent = parlaklik;
+    if (parlaklikYorumu_) parlaklikYorumu_.textContent = `${parlaklik_yorumu}`;
+    ortalama.dispose()
+
+    //rgb kanallarını ort hesapla
+    let kanal = renkOrtalama(tensor);// renkOrtalama fonksiyonuna tensor gönderilir.
+    // Fonksiyon bize RGB ortalamalarını içeren yeni bir tensor döndürür.
+    let renk_ortalama = await kanal.data();// Tensor içerisindeki sayısal verileri JavaScript dizisine aktarır.
+    // await kullanılır çünkü data() Promise döndürür.
+    kanal.dispose();//// Artık kullanmayacağımız tensorün belleğini temizler.
+    //Promise nesnesi, asenkron (zaman alan) bir işlemin henüz tamamlanmamış ama gelecekte tamamlanacak olan sonucunu temsil eden özel bir yer tutucudur
+    let red = Math.round(renk_ortalama[0]);// İlk değer kırmızı (Red) kanalının ortalamasıdır.
+    // Math.round() sayıyı en yakın tam sayıya yuvarlar.
+    let green = Math.round(renk_ortalama[1]);
+    let blue = Math.round(renk_ortalama[2]);
+
+    console.log('Renk ortalamaları:', 'R:', red, 'G:', green, 'B:', blue);
+    //[R, G, B] ise dizideki değerleri ayrı değişkenlere atar.
+    let [R, G, B] = Array.from(renk_ortalama, (x) => Math.round(x));
+    console.log("Renk ortalamaları:", "R:", R, "G:", G, "B:", B);// RGB değerlerini tekrar konsola yazdırır.
+
+    rgbCubuk(R, G, B);
+    renkYorumu(R, G, B);
+
+    tensor.dispose()
+    bellek.textContent = `Tensor sayisi: ${tf.memory().numTensors}`// TensorFlow.js belleğinde kaç tensor bulunduğunu gösterir.
 })
+//rgb kanallarını ort hesapla 
 
-boyut.addEventListener('input', () => {
-    boyutDeger.textContent = boyut.value;
-    if (ozellikCikarici) ozellikCikarici.size = { shortest_edge: Number(boyut.value) };
-})
+function renkOrtalama(tensor) {
+    let kanal = tf.tidy(() => {// tf.tidy() geçici tensorlerin belleğini otomatik temizler.
+        return tensor.mean(0).mean(0);//// mean(0): İlk boyut üzerinden ortalama alır.
+        // mean(0): Kalan ilk boyut üzerinden tekrar ortalama alır.
+        // Sonuçta RGB kanallarının ortalama değerleri elde edilir.
+    });
 
-let model = null
-let processor = null
-let ozellikCikarici = null
+    return kanal;
+}
 
-async function loadModel() {
-    processor = await AutoProcessor.from_pretrained(MODEL)
-    // 4.x'te AutoProcessor bu sınıfı image_processor altına koyuyor; feature_extractor undefined.
-    ozellikCikarici = processor.image_processor ?? processor.feature_extractor;
-    ozellikCikarici.size = { shortest_edge: 64 };
-    boyut.disabled = false;
-    let durum = document.getElementById("durum");
-    let adaptor = "gpu" in navigator ? await navigator.gpu.requestAdapter() : null;
-    if (adaptor) {
-        let tip = adaptor.features.has("shader-f16") ? "fp16" : "fp32";
-        try {
-            model = await AutoModel.from_pretrained(MODEL, { device: "webgpu", dtype: tip });
-            durum.textContent = "Model hazır: WebGPU (" + tip + ")";
-            return;
-        } catch (hata) {
-            console.warn("WebGPU (" + tip + ") başarısız, WASM'a dönülüyor:", hata);
+function rgbCubuk(r, g, b) {
+    let rdeger = document.getElementById("r-deger");
+    let gdeger = document.getElementById("g-deger");
+    let bdeger = document.getElementById("b-deger");
+
+    let rcubuk = document.getElementById("r-cubuk");
+    let gcubuk = document.getElementById("g-cubuk");
+    let bcubuk = document.getElementById("b-cubuk");
+
+    if (rdeger) rdeger.textContent = r;
+    if (gdeger) gdeger.textContent = g;
+    if (bdeger) bdeger.textContent = b;
+
+    if (rcubuk) rcubuk.style.width = `${(r / 255) * 100}%`;
+    if (gcubuk) gcubuk.style.width = `${(g / 255) * 100}%`;
+    if (bcubuk) bcubuk.style.width = `${(b / 255) * 100}%`;
+}
+
+function renkYorumu(r, g, b) {
+    let renkYorumu_ = document.getElementById("renk-yorum");
+    let enBuyuk = Math.max(r, g, b);
+    let enKucuk = Math.min(r, g, b);
+
+
+    if (renkYorumu_) {
+        if (enBuyuk - enKucuk < 15) {
+            renkYorumu_.textContent = "Gri Tonlarında";
+        } else if (r === enBuyuk) {
+            renkYorumu_.textContent = "Kırmızı Tonlarında";
+        } else if (g === enBuyuk) {
+            renkYorumu_.textContent = "Yeşil Tonlarında";
+        } else if (b === enBuyuk) {
+            renkYorumu_.textContent = "Mavi Tonlarında";
         }
     }
-    model = await AutoModel.from_pretrained(MODEL);
-    durum.textContent = "Model hazır: WASM (CPU)";
+}
+function keskinYorumu(deger) {
+    let kanal = tf.tidy(() => {
+        let tensor = tensorHazirla();
+        let gri = tensor.mean(2, true);
+
+        let sag = gri.slice([0, 0, 0], [64, 63, 1]);
+        let sol = gri.slice([0, 1, 0], [64, 63, 1]);
+
+        return sag.sub(sol).square().mean().sqrt().dataSync()[0];
+    });
+
+    return kanal;
 }
 
-loadModel().then(kareIsle)
+function keskinlikHesapla() {
+    let keskinlik = keskinYorumu();
 
+    if (keskinlik < 6)
+        return "bulanık";
+    else if (keskinlik < 14)
+        return "keskin";
+
+    return "normal";
+}
+
+let keskinlik = keskinYorumu();
+let keskinlik_yorumu = keskinlikHesapla();
+
+let keskinlik_ = document.getElementById('keskinlik');
+let keskinlikYorumu_ = document.getElementById('keskinlik-yorum');
+
+keskinlik_.textContent = keskinlik.toFixed(2);
+keskinlikYorumu_.textContent = `${keskinlik_yorumu}`;
+
+let temizle = document.getElementById('temiz-btn');
+
+temizle.addEventListener('click', function () {
+    document.location.reload();
+});
+// let rgbOrtalama = tensor.mean([0, 1]);
+// let rgbDegerleri = await rgbOrtalama.data();
+
+// let red = Math.round(rgbDegerleri[0]);//0: Yükseklik boyunca ortalama al. 1: Genişlik boyunca ortalama al. 2: RGB kanallarını koru, birbirleriyle birleştirme.
+// let green = Math.round(rgbDegerleri[1]);
+// let blue = Math.round(rgbDegerleri[2]);
+
+// console.log("Kırmızı (R):", red);
+// console.log("Yeşil (G):", green);
+// console.log("Mavi (B):", blue);
+//https://huggingface.co/spaces/townbox/ava
+//https://limewire.com/d/iubBc#ndZ0Lg6E3G
