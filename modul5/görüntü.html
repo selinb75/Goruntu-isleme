@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+  <meta charset="utf-8">
+  <title>Fotoğraf Karnesi</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      max-width: 760px;
+      margin: 24px auto;
+      padding: 0 16px;
+      font-size: 18px;
+    }
+
+    h1 {
+      font-size: 26px;
+      margin-bottom: 4px;
+    }
+
+    button {
+      font-size: 18px;
+      padding: 8px 16px;
+      margin-top: 12px;
+      cursor: pointer;
+    }
+
+    .kart {
+      border: 2px solid #ddd;
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin-top: 16px;
+    }
+
+    .satir {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 6px 0;
+    }
+
+    .etiket {
+      width: 110px;
+      color: #666;
+    }
+
+    .gri {
+      color: #666;
+      font-size: 15px;
+    }
+
+    .kucuk {
+      color: #666;
+      font-size: 15px;
+    }
+
+    #onizleme {
+      max-width: 640px;
+      max-height: 480px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      margin-top: 12px;
+    }
+
+    .kanal {
+      flex: 1;
+      height: 16px;
+      background: #f0f0f0;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .dolu {
+      height: 100%;
+      width: 0;
+    }
+
+    .r {
+      background: #d9534f;
+    }
+
+    .g {
+      background: #2e9e4f;
+    }
+
+    .b {
+      background: #3a6fd8;
+    }
+
+    #karne {
+      border-top: 1px solid #ddd;
+      padding-top: 12px;
+      margin-bottom: 0;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>Fotoğraf Karnesi</h1>
+  <p class="kucuk">Bir fotoğraf seçin; uygulama parlaklık, renk ve netliğini ölçüp tek cümlelik karne yazsın.</p>
+
+  <input type="file" id="dosya" accept="image/*">
+  <p id="durum">Henüz fotoğraf seçilmedi.</p>
+  <img id="onizleme" alt="Seçilen fotoğraf" hidden>
+  <p id="boyut" class="kucuk"></p>
+
+  <div id="kart" class="kart" hidden>
+    <div class="satir"><span class="etiket">Tensör</span><span id="sekil">-</span></div>
+    <div class="satir"><span class="etiket">Parlaklık</span><b id="parlaklik">-</b><span id="parlaklik-yorum"
+        class="gri"></span></div>
+    <div class="satir"><span class="etiket">Renk</span><span id="renk-yorum" class="gri">-</span></div>
+    <div class="satir"><span class="etiket">R</span>
+      <div class="kanal">
+        <div id="r-cubuk" class="dolu r"></div>
+      </div><span id="r-deger">-</span>
+    </div>
+    <div class="satir"><span class="etiket">G</span>
+      <div class="kanal">
+        <div id="g-cubuk" class="dolu g"></div>
+      </div><span id="g-deger">-</span>
+    </div>
+    <div class="satir"><span class="etiket">B</span>
+      <div class="kanal">
+        <div id="b-cubuk" class="dolu b"></div>
+      </div><span id="b-deger">-</span>
+    </div>
+    <div class="satir"><span class="etiket">Keskinlik</span><b id="keskinlik">-</b><span id="keskinlik-yorum"
+        class="gri"></span></div>
+    <p id="karne"></p>
+  </div>
+
+  <p id="bellek" class="kucuk"></p>
+  <button id="temizle-btn">Temizle</button>
+
+  <script src="script.js" type="module">
+  </script>
